@@ -73,13 +73,19 @@ var BOWL = { back: new Image(), front: new Image(), ok: 0, U: 260, cx: 127, cy: 
   else if (BOWL.anim) { BOWL.head = new Image(); BOWL.head.onload = function () { BOWL.headOk = true; }; BOWL.head.src = BOWL.anim.head; }   // 動畫版：狗頭另外一層，會動
 })();
 
+function titleBand() {                                       // 標題／累計的字大小與佔用的高度：整張圖的碗（狗碗）會往下讓開，字才不會蓋到圖
+  var px = Math.max(18, Math.min(W * 0.13, H * 0.15)), h = 0;
+  if (CFG.title) { ctx.font = '900 ' + px + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; var tw = ctx.measureText(CFG.title).width; if (tw > W * 0.94) px *= W * 0.94 / tw; h += px * 1.15; }
+  if (CFG.stats) h += Math.max(14, px * 0.55) * 1.25 + (CFG.title ? 0 : px * 0.1);
+  return { px: px, h: h };
+}
 function layout() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   // 碗：上面是寬寬的碗口，往下收成半橢圓的碗身，底下一個小圈足。碗深＝碗寬的一半
   if (BOWL.fit) {                                           // 整張圖（碗＋狗）縮到剛好放進畫面，碗在圖裡的位置照圖算；圖底部就是地板，滿出來的禮物掉到碗旁邊的地板上
-    var fs = Math.min(W * 0.94 / (BOWL.U + BOWL.padLeft), (H - 8) / BOWL.Uh);          // padLeft：碗左邊多留一塊地面（圖上的格）
+    var fs = Math.min(W * 0.94 / (BOWL.U + BOWL.padLeft), (H - 8 - titleBand().h) / BOWL.Uh);          // padLeft：碗左邊多留一塊地面（圖上的格）
     jar.w = BOWL.openW * fs;
     jar.cx = (W - (BOWL.U + BOWL.padLeft) * fs) / 2 + (BOWL.padLeft + BOWL.cx) * fs;
     jar.bottom = H - 4 - BOWL.floorGap * fs;
@@ -419,12 +425,9 @@ function frame() {
   for (var i = 0; i < items.length; i++) drawItem(items[i]);
   drawJar();
   // 瓶子上方的標題與累計（字用白色粗黑外框，直播壓縮後比較看得清楚）
-  var tx = BOWL.fit ? W / 2 : jar.cx;                                          // 整張圖的碗（狗碗）碗不在中間，標題改放畫面正中間
-  var tpx = Math.max(30 * K, Math.min(W * 0.13, H * 0.15));                    // 標題字大小：跟著畫面大小放大（小框也看得清楚），太長會自動縮小塞進畫面寬度
-  if (CFG.title) { ctx.font = '900 ' + tpx + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; var tw = ctx.measureText(CFG.title).width; if (tw > W * 0.94) tpx *= W * 0.94 / tw; }
-  var ty = tpx * 1.05;
-  if (CFG.title) { outlineText(CFG.title, tx, ty, tpx); ty += tpx * 0.75; }
-  if (CFG.stats) outlineText('🎁 ' + stats.count + ' 個　💎 ' + stats.diamonds.toLocaleString(), tx, ty, Math.max(20 * K, tpx * 0.55));
+  var tb = titleBand(), tx = BOWL.fit ? W / 2 : jar.cx, ty = tb.px * 1.0;       // 狗碗的碗不在中間，標題放畫面正中間
+  if (CFG.title) { outlineText(CFG.title, tx, ty, tb.px); ty += Math.max(14, tb.px * 0.55) * 1.25 + tb.px * 0.1; }
+  if (CFG.stats) outlineText('🎁 ' + stats.count + ' 個　💎 ' + stats.diamonds.toLocaleString(), tx, CFG.title ? ty : Math.max(14, tb.px * 0.55) * 1.1, Math.max(14, tb.px * 0.55));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
