@@ -8,6 +8,15 @@ window.WJ_BOWLS = [
   { id: 'dog', name: '米其林碗', back: 'bowl2_back.png', front: 'bowl2_front.png', fit: true, giftScale: 1.8, padLeft: 330, U: 1208, Uh: 922, cx: 318, cy: 634, openW: 500, depth: 0.15, foot: 0.408, floorGap: 9, noseY: 250 },
   // 大寶狗碗：同一個碗，旁邊趴的是柴犬（狗在右邊；地板取在碗底與狗掌之間）
   { id: 'shiba', name: '大寶狗碗', back: 'bowl3_back.png', front: 'bowl3_front.png', fit: true, giftScale: 1.8, padLeft: 330, U: 1206, Uh: 928, cx: 334, cy: 611, openW: 500, depth: 0.14, foot: 0.462, floorGap: 16, noseY: 337 },
+  // 米其林狗碗二代：狗坐著抬頭、前面一個藍色玻璃罐（禮物掉進罐子，滿了往上疊，再滑到旁邊的地上與左邊的布球上）。
+  // can：罐子裡面的範圍（圖上的格）x1／x2 左右牆、top 罐口、floor 罐底；balls：布球（圓心 cx／cy、半徑 r，xmax＝只取這條線左邊那一塊，免得擠進罐子裡）；frontAlpha：罐身前面那層的透明度（半透明＝像隔著玻璃看到禮物）
+  { id: 'dog2', name: '米其林狗碗二代', back: 'bowl4_back.png', front: 'bowl4_front.png', fit: true, giftScale: 2.4, U: 1091, Uh: 1442, cx: 580, cy: 768, openW: 392, depth: 0.15, foot: 1.4878, floorGap: 32, noseY: 560, frontAlpha: 0.5,
+    can: { x1: 385, x2: 777, top: 768, floor: 1322 }, balls: [{ cx: 262, cy: 1232, r: 172, xmax: 366 }] },
+  // 米其林狗碗二代（動畫版）：狗改成逐格動畫（dogstrip_bowl4.png，坐姿不動、只有頭動：抬頭張嘴→低頭→吐舌捲禮物→咬→抬回去），罐子與布球另外一張（make_bowl4_only.py）；禮物停下來 3 秒後會被狗一個個吃掉
+  { id: 'dog2_anim', name: '米其林狗碗二代(動畫版)', back: 'bowl4_bowl.png', front: 'bowl4_front.png', fit: true, giftScale: 2.4, U: 1091, Uh: 1442, cx: 580, cy: 768, openW: 392, depth: 0.15, foot: 1.4878, floorGap: 32, noseY: 560, frontAlpha: 0.5,
+    can: { x1: 385, x2: 777, top: 768, floor: 1322 }, balls: [{ cx: 262, cy: 1232, r: 172, xmax: 366 }],
+    anim: { sheet: 'dogstrip_bowl4.png', n: 8, fw: 289, fh: 423, k: 3.3, ax: 1085, ay: 1425, fps: 8, loopFps: 5, states: { rest: 7, up: [7, 1, 2], loop: [2, 3, 4, 5], down: [6, 7] },
+      mouth: [[133, 99], [143, 130], [147, 197], [150, 225], [173, 122], [162, 110], [164, 104], [130, 110]] } },
   // 逐格動畫版：整隻狗是一排連續圖（make_dog_strip.py 做的），碗另外一張只有碗（make_bowl_only.py）；pad＝圖上方多留的空間（狗站起來比較高）。
   // anim：sheet 動畫條、n 格數、fw／fh 每格大小、k 縮放、ax／ay 每格右下角（屁股＋腳底）貼在圖上的位置、states 各階段用哪幾格（從 0 算）、mouth 每格嘴巴位置
   { id: 'dog_anim', name: '米其林碗(動畫版)', back: 'bowl2_bowl.png', front: 'bowl2_front.png', fit: true, giftScale: 1.8, padLeft: 330, U: 1208, Uh: 1002, pad: 80, cx: 318, cy: 714, openW: 500, depth: 0.15, foot: 0.408, floorGap: 9, noseY: 330,

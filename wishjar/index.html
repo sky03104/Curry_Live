@@ -59,12 +59,12 @@ var items = [];                // 掉進來的禮物 { body, img(url), size, bor
 var stats = { count: 0, diamonds: 0 };
 
 /* ---------- 碗的圖片（後半：碗口內側＋碗身；前半：碗身前面那層，半透明蓋在禮物上）；用 &bowl=代號 選碗，清單在 bowls.js ---------- */
-var BOWL = { back: new Image(), front: new Image(), ok: 0, U: 260, cx: 127, cy: 88, openW: 222, depth: 0.428, foot: 0.0405, Uh: 0, fit: false, floorGap: 0, noseY: 0, anim: null, head: null, headOk: false, pad: 0, sheet: null, sheetOk: false, giftScale: 1, padLeft: 0, widthFrac: 0.86 };
+var BOWL = { back: new Image(), front: new Image(), ok: 0, U: 260, cx: 127, cy: 88, openW: 222, depth: 0.428, foot: 0.0405, Uh: 0, fit: false, floorGap: 0, noseY: 0, anim: null, head: null, headOk: false, pad: 0, sheet: null, sheetOk: false, giftScale: 1, padLeft: 0, widthFrac: 0.86, can: null, balls: null, frontAlpha: null };
 (function () {
   var list = window.WJ_BOWLS || [], want = P.get('bowl'), b = null;
   list.forEach(function (x) { if (x.id === want) b = x; });
   b = b || list[0];
-  if (b) { ['U', 'Uh', 'fit', 'floorGap', 'noseY', 'anim', 'pad', 'giftScale', 'padLeft', 'widthFrac', 'cx', 'cy', 'openW', 'depth', 'foot'].forEach(function (k) { if (b[k] != null) BOWL[k] = b[k]; }); }
+  if (b) { ['U', 'Uh', 'fit', 'floorGap', 'noseY', 'anim', 'pad', 'giftScale', 'padLeft', 'widthFrac', 'can', 'balls', 'frontAlpha', 'cx', 'cy', 'openW', 'depth', 'foot'].forEach(function (k) { if (b[k] != null) BOWL[k] = b[k]; }); }
   ['back', 'front'].forEach(function (k) {
     BOWL[k].onload = function () { BOWL.ok++; };
     BOWL[k].src = b ? b[k] : 'bowl_' + k + '.png';
@@ -105,6 +105,20 @@ function layout() {
     var len = Math.hypot(x2 - x1, y2 - y1);
     return Bodies.rectangle((x1 + x2) / 2, (y1 + y2) / 2, len + t * 0.6, t, Object.assign({ angle: Math.atan2(y2 - y1, x2 - x1) }, opt));
   }
+  if (BOWL.can) {                                             // 罐子：直直的兩面牆＋罐底（座標都是圖上的格，換算成畫面）；旁邊的布球用「被罐子切掉一塊的圓」當地面
+    var sc = jar.w / BOWL.openW, C = BOWL.can;
+    var X = function (ix) { return cx + (ix - BOWL.cx) * sc; }, Y = function (iy) { return T + (iy - BOWL.cy) * sc; };
+    var yt = Y(C.top), yb = Y(C.floor), x1 = X(C.x1), x2 = X(C.x2);
+    statics.push(
+      Bodies.rectangle(x1 - t / 2, (yt + yb) / 2, t, yb - yt + t, opt), Bodies.rectangle(x2 + t / 2, (yt + yb) / 2, t, yb - yt + t, opt),
+      Bodies.rectangle((x1 + x2) / 2, yb + t / 2, x2 - x1 + 2 * t, t, opt),
+      Bodies.circle(x1 - t / 2, yt, t * 0.6, opt), Bodies.circle(x2 + t / 2, yt, t * 0.6, opt));   // 罐口圓邊：滿出來的禮物順著滑到旁邊
+    (BOWL.balls || []).forEach(function (bl) {
+      var vs = []; for (var q = 0; q < 36; q++) { var ang = Math.PI * 2 * q / 36; vs.push({ x: Math.min(X(bl.cx + bl.r * Math.cos(ang)), X(bl.xmax)), y: Y(bl.cy + bl.r * Math.sin(ang)) }); }
+      var ctr = Matter.Vertices.centre(vs);
+      statics.push(Bodies.fromVertices(ctr.x, ctr.y, [vs], opt));
+    });
+  } else {
   var N = 30, prev = null;                                    // 半橢圓碗身：用一小段一小段的牆圍起來
   for (var k = 0; k <= N; k++) {
     var th = Math.PI * k / N, px = cx + a * Math.cos(th), py = T + b * Math.sin(th);
@@ -112,7 +126,9 @@ function layout() {
     prev = [px, py];
   }
   statics.push(
-    Bodies.circle(cx - a, T, t * 0.6, opt), Bodies.circle(cx + a, T, t * 0.6, opt),                    // 碗口圓邊：滿出來的禮物會順著滑到碗旁邊
+    Bodies.circle(cx - a, T, t * 0.6, opt), Bodies.circle(cx + a, T, t * 0.6, opt));                    // 碗口圓邊：滿出來的禮物會順著滑到碗旁邊
+  }
+  statics.push(
     Bodies.rectangle(W / 2, (BOWL.fit ? jar.bottom : H) + 40, W * 3, 80, opt),                         // 地板（用整張圖時，地板就是碗底那條線）
     Bodies.rectangle(-40, H / 2, 80, H * 3, opt), Bodies.rectangle(W + 40, H / 2, 80, H * 3, opt)   // 左右牆
   );
@@ -300,7 +316,7 @@ function drawJarBack() {
   ctx.restore();
 }
 function drawJar() {
-  if (BOWL.ok >= 2) { bowlDraw(BOWL.front, BOWL.fit ? 1 : 0.3); return; }                 // 禮物前面：半透明的碗身、碗口邊、圈足、高光
+  if (BOWL.ok >= 2) { bowlDraw(BOWL.front, BOWL.frontAlpha != null ? BOWL.frontAlpha : (BOWL.fit ? 1 : 0.3)); return; }                 // 禮物前面：半透明的碗身、碗口邊、圈足、高光
   var cx = jar.cx, T = jar.bottom - jar.h, rx = jar.w / 2, ry = jar.depth * 0.16, B = jar.bottom;
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // 圈足
