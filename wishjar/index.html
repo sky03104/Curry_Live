@@ -419,9 +419,12 @@ function frame() {
   for (var i = 0; i < items.length; i++) drawItem(items[i]);
   drawJar();
   // 瓶子上方的標題與累計（字用白色粗黑外框，直播壓縮後比較看得清楚）
-  var ty = 34 * K;
-  if (CFG.title) { outlineText(CFG.title, jar.cx, ty, 30 * K); ty += 28 * K; }
-  if (CFG.stats) outlineText('🎁 ' + stats.count + ' 個　💎 ' + stats.diamonds.toLocaleString(), jar.cx, ty, 20 * K);
+  var tx = BOWL.fit ? W / 2 : jar.cx;                                          // 整張圖的碗（狗碗）碗不在中間，標題改放畫面正中間
+  var tpx = Math.max(30 * K, Math.min(W * 0.13, H * 0.15));                    // 標題字大小：跟著畫面大小放大（小框也看得清楚），太長會自動縮小塞進畫面寬度
+  if (CFG.title) { ctx.font = '900 ' + tpx + 'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; var tw = ctx.measureText(CFG.title).width; if (tw > W * 0.94) tpx *= W * 0.94 / tw; }
+  var ty = tpx * 1.05;
+  if (CFG.title) { outlineText(CFG.title, tx, ty, tpx); ty += tpx * 0.75; }
+  if (CFG.stats) outlineText('🎁 ' + stats.count + ' 個　💎 ' + stats.diamonds.toLocaleString(), tx, ty, Math.max(20 * K, tpx * 0.55));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
