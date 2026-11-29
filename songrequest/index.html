@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>直播點歌</title>
 <style>
@@ -278,6 +279,8 @@ function render() {
 
 /* ================= YouTube 播放器 ================= */
 var player = null, playerReady = false;
+var ERR_WHY = { 2: '影片代號不對', 5: '播放器內部錯誤', 100: '影片已刪除或設為私人', 101: '影片擁有者不允許嵌入播放', 150: '影片擁有者不允許嵌入播放', 153: '播放器沒收到網站來源（YouTube 要求嵌入要帶來源網址）' };
+var VIDEO_ERR = { 2: 1, 100: 1, 101: 1, 150: 1 };
 
 function loadPlayerApi() {
   window.onYouTubeIframeAPIReady = function () {
@@ -292,9 +295,10 @@ function loadPlayerApi() {
           if (e.data === 2) { paused = true; scheduleState(); }
           if (e.data === 1) { paused = false; $('unblock').classList.remove('show'); $('pbox').classList.remove('forceshow'); applyVol(); scheduleState(); }
         },
-        onError: function () {                          // 不能嵌入／已刪除等
-          say('這首放不出來，已自動換下一首');
-          if (now) { forgetSong(now.id); dropHistory(now.id); }
+        onError: function (e) {                         // 不能嵌入／已刪除等（YouTube 會回錯誤碼，一起寫出來才查得到原因）
+          var code = e && e.data, why = ERR_WHY[code] || '未知原因';
+          say('這首放不出來（錯誤碼 ' + code + '：' + why + '），已自動換下一首');
+          if (now && VIDEO_ERR[code]) { forgetSong(now.id); dropHistory(now.id); }     // 只有「這支影片本身不行」才從記憶與重播名單拿掉；播放器／網路的問題不怪影片
           playNext();
         },
         onAutoplayBlocked: function () { $('unblock').classList.add('show'); $('pbox').classList.add('forceshow'); }
