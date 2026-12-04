@@ -546,6 +546,9 @@ function runCmd(cmd, arg) {
     case 'lyrL':   lyrShift(-0.5); break;
     case 'lyrReset': lyrReset(); break;
     case 'ar':     cfg.ar = (+arg) ? 1 : 0; if (cfg.ar) applyAr(); say('自動重播' + (cfg.ar ? '已開啟' : '已關閉'), true); break;
+    case 'savelist': saveList(); break;
+    case 'loadlist': loadList(arg === 'queue' ? 'queue' : 'replay'); break;
+    case 'clearlist': clearList(); break;
     case 'remove': queue = queue.filter(function (x) { return x.id !== arg; }); say('已從待播清單刪除一首', true); render(); break;
     case 'top':
       for (var i = 0; i < queue.length; i++) if (queue[i].id === arg) { queue.unshift(queue.splice(i, 1)[0]); break; }
@@ -565,6 +568,82 @@ function pollCmds() {
   }, function () {});
 }
 
+
+/* ================= 歌單（跨場次，存雲端） =================
+   主播在控制台按「儲存目前歌單」，把這場點過的歌（播過的＋正在播＋待播）存到雲端（songreq-list，同一個雲端代號底下）；
+   下次開播按「讀取歌單」，歌就回來了，不用觀眾重新點。存的時候跟原本已存的合併（不重複、最多 LCAP 首，滿了丟最舊的）。
+   讀取有兩種：放進「自動重播」的輪播名單（沒人點歌時照順序播），或全部加入待播清單。 */
+var LSLOT = 'songreq-list', LCAP = 300;
+function currentSongs() {
+  var seen = {}, out = [];
+  function add(x) { if (!x || !x.id || seen[x.id]) return; seen[x.id] = 1; out.push({ id: x.id, t: x.title || '', c: x.channel || '', s: x.sec }); }
+  history.forEach(add); add(now); queue.forEach(add);
+  return out.map(cleanEntry).filter(Boolean);
+}
+function fetchList() {
+  return sbCall('live_get', { p_code: cloudCode, p_slot: LSLOT }).then(function (r) {
+    if (!r.ok) throw new Error('bad');
+    var row = Array.isArray(r.body) ? r.body[0] : null;
+    var items = row && row.data && Array.isArray(row.data.items) ? row.data.items.map(cleanEntry).filter(Boolean) : [];
+    return { items: items, version: row ? row.version : 0 };
+  });
+}
+function putList(items, version) {
+  return sbCall('live_put', { p_code: cloudCode, p_slot: LSLOT, p_data: { v: 1, items: items }, p_expected: version });
+}
+function saveList(attempt) {
+  attempt = attempt || 0;
+  if (!cloudCode) { say('沒有雲端代號，沒辦法存歌單'); return Promise.resolve(); }
+  var cur = currentSongs();
+  if (!cur.length) { say('目前沒有歌可以存', true); return Promise.resolve(); }
+  return fetchList().then(function (l) {
+    var have = {}; l.items.forEach(function (e) { have[e.id] = 1; });
+    var fresh = cur.filter(function (e) { return !have[e.id]; });
+    var all = l.items.concat(fresh);
+    if (all.length > LCAP) all = all.slice(all.length - LCAP);
+    return putList(all, l.version).then(function (w) {
+      if (w.ok && w.body && w.body.reason === 'conflict' && attempt < 2) return saveList(attempt + 1);
+      if (!w.ok || !w.body || w.body.ok !== true) { say('儲存歌單失敗，請檢查網路'); return; }
+      say('歌單已儲存：共 ' + all.length + ' 首（這次新增 ' + fresh.length + ' 首）', true);
+    });
+  }, function () { say('儲存歌單失敗，請檢查網路'); });
+}
+function loadList(mode) {
+  if (!cloudCode) { say('沒有雲端代號，沒辦法讀歌單'); return Promise.resolve(); }
+  return fetchList().then(function (l) {
+    var bans = banWords(), have = {};
+    history.forEach(function (h) { have[h.id] = 1; });
+    var ok = l.items.filter(function (e) {
+      var hay = (e.t + ' ' + e.c).toLowerCase();
+      return e.s <= cfg.len * 60 && !bans.some(function (w) { return hay.indexOf(w) >= 0; });      // 套用現在的長度／黑名單設定
+    });
+    var skipped = l.items.length - ok.length;
+    if (!ok.length) { say(l.items.length ? '歌單裡的歌都不符合目前的長度／黑名單設定' : '還沒有存過歌單', true); return; }
+    var added = 0;
+    if (mode === 'queue') {
+      ok.forEach(function (e) {
+        if ((now && now.id === e.id) || queue.some(function (q) { return q.id === e.id; })) return;
+        queue.push({ id: e.id, title: e.t, channel: e.c, sec: e.s, uid: '', who: '歌單' }); added++;
+      });
+      if (!now && !stopped) playNext();
+      say('已把 ' + added + ' 首加入待播清單' + (skipped ? '（' + skipped + ' 首不符合目前設定，略過）' : ''), true);
+    } else {
+      ok.forEach(function (e) {
+        if (have[e.id]) return;
+        history.push({ id: e.id, title: e.t, channel: e.c, sec: e.s }); added++;
+      });
+      say('已讀取歌單：' + added + ' 首放進自動重播' + (cfg.ar ? '' : '（自動重播目前是關的）') + (skipped ? '，' + skipped + ' 首不符合目前設定' : ''), true);
+      if (cfg.ar && !now && !stopped) applyAr();
+    }
+    render(); scheduleState();
+  }, function () { say('讀取歌單失敗，請檢查網路'); });
+}
+function clearList() {
+  if (!cloudCode) return Promise.resolve();
+  return fetchList().then(function (l) {
+    return putList([], l.version).then(function (w) { say(w.ok && w.body && w.body.ok === true ? '已清除雲端歌單' : '清除歌單失敗', true); });
+  }, function () { say('清除歌單失敗，請檢查網路'); });
+}
 
 /* ================= 雲端設定（短網址用） =================
    設定存在 Supabase（跟亂鬥遊戲同一個資料庫、同一套鎖死的函式），OBS 網址只帶一個「雲端代號」。
@@ -936,7 +1015,7 @@ loadPlayerApi();
 if (OBS || P.get('tikfinity') === '1') connectTikFinity();
 
 /* 測試用 */
-window.__song = { runCmd: runCmd, pollCmds: pollCmds, pushState: pushState, stateObj: stateObj, store: store, saveCache: saveCache, loadSongCache: loadSongCache, forgetSong: forgetSong, trimStore: trimStore, setVol: setVol, pull: function () { return cloudPull(); }, onChat: onChat, cleanTitle: cleanTitle, lyrQueries: lyrQueries, parseLrc: parseLrc, pickLyric: pickLyric, state: function () { return { now: now, queue: queue.slice(), played: Array.from(played.keys()) }; }, cfg: cfg };
+window.__song = { saveList: saveList, loadList: loadList, currentSongs: currentSongs, runCmd: runCmd, pollCmds: pollCmds, pushState: pushState, stateObj: stateObj, store: store, saveCache: saveCache, loadSongCache: loadSongCache, forgetSong: forgetSong, trimStore: trimStore, setVol: setVol, pull: function () { return cloudPull(); }, onChat: onChat, cleanTitle: cleanTitle, lyrQueries: lyrQueries, parseLrc: parseLrc, pickLyric: pickLyric, state: function () { return { now: now, queue: queue.slice(), history: history.slice(), played: Array.from(played.keys()) }; }, cfg: cfg };
 })();
 </script>
 </body>

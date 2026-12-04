@@ -91,6 +91,22 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6p
   <div class="row"><button id="bClear">🗑 清空待播清單</button></div>
 </div>
 
+<div class="card">
+  <h2>💾 歌單（跨場次）：<span id="listInfo">—</span></h2>
+  <div class="row" style="margin-top:0">
+    <button id="bSave" class="main">💾 儲存目前歌單</button>
+  </div>
+  <div class="row">
+    <button id="bLoadR">📂 讀取（自動重播）</button>
+    <button id="bLoadQ">📥 全部加入待播</button>
+  </div>
+  <details style="margin-top:6px"><summary style="font-size:12px;color:var(--muted);cursor:pointer">看已存的歌／刪除</summary>
+    <ul id="saved" style="list-style:none;margin:4px 0 0;padding:0"></ul>
+    <div class="row"><button id="bListClear">🗑 清除全部已存歌單</button></div>
+  </details>
+  <div class="foot" style="text-align:left;margin-top:6px">儲存＝把這場點過的歌（播過、正在播、待播）加進雲端歌單，不重複；下次開播按「讀取」歌就回來了。</div>
+</div>
+
 <div id="msg"></div>
 <div class="foot" id="foot"></div>
 
@@ -98,7 +114,7 @@ label.chk{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6p
 (function () {
 'use strict';
 var SB = { url: 'https://tjrlpthprtrlmugrofpj.supabase.co', key: 'sb_publishable_u9lUyPB8fr2jmHji_ZVAJA_OtxLQuoS' };
-var STSLOT = 'songreq-state', CMDSLOT = 'songreq-cmd';
+var STSLOT = 'songreq-state', CMDSLOT = 'songreq-cmd', LSLOT = 'songreq-list';
 function $(id) { return document.getElementById(id); }
 var P = new URLSearchParams(location.search);
 var code = P.get('c') || '';
@@ -205,6 +221,49 @@ $('vol').oninput = function () { volDrag = true; $('volN').textContent = $('vol'
 $('bVolD').onclick = function () { var v = Math.max(0, (st ? st.vol : 50) - 10); $('vol').value = v; $('volN').textContent = v + '%'; send('vol', v); };
 $('bVolU').onclick = function () { var v = Math.min(100, (st ? st.vol : 50) + 10); $('vol').value = v; $('volN').textContent = v + '%'; send('vol', v); };
 
+
+/* ---------- 歌單（存在雲端，OBS 負責存／讀，這裡可以看與刪） ---------- */
+var savedList = null;
+function loadSaved() {
+  if (!code) return;
+  sbCall('live_get', { p_code: code, p_slot: LSLOT }).then(function (r) {
+    if (!r.ok) return;
+    var row = Array.isArray(r.body) ? r.body[0] : null;
+    var items = row && row.data && Array.isArray(row.data.items) ? row.data.items : [];
+    savedList = { items: items.filter(function (e) { return e && typeof e.id === 'string'; }), version: row ? row.version : 0 };
+    renderSaved();
+  }, function () {});
+}
+function renderSaved() {
+  var n = savedList ? savedList.items.length : 0;
+  $('listInfo').textContent = savedList ? '已存 ' + n + ' 首' : '—';
+  var ul = $('saved'); ul.textContent = '';
+  if (!n) { var li = document.createElement('li'); li.className = 'empty'; li.textContent = '還沒有存過歌'; ul.appendChild(li); return; }
+  savedList.items.slice().reverse().forEach(function (e) {
+    var li = document.createElement('li'); li.style.cssText = 'display:flex;gap:6px;align-items:center;padding:3px 0;border-top:1px solid var(--line);font-size:12px';
+    var t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:0;word-break:break-all'; t.textContent = e.t || e.id;
+    var del = document.createElement('button'); del.className = 'small'; del.textContent = '✕'; del.title = '從歌單刪除';
+    del.onclick = function () { removeSaved(e.id); };
+    li.appendChild(t); li.appendChild(del); ul.appendChild(li);
+  });
+}
+function removeSaved(id, attempt) {
+  attempt = attempt || 0;
+  sbCall('live_get', { p_code: code, p_slot: LSLOT }).then(function (r) {
+    var row = Array.isArray(r.body) ? r.body[0] : null;
+    var items = row && row.data && Array.isArray(row.data.items) ? row.data.items : [];
+    var next = items.filter(function (e) { return e && e.id !== id; });
+    return sbCall('live_put', { p_code: code, p_slot: LSLOT, p_data: { v: 1, items: next }, p_expected: row ? row.version : 0 }).then(function (w) {
+      if (w.ok && w.body && w.body.reason === 'conflict' && attempt < 2) return removeSaved(id, attempt + 1);
+      if (w.ok && w.body && w.body.ok === true) { msg('已從歌單刪除一首'); loadSaved(); } else msg('刪除失敗，請檢查網路', true);
+    });
+  }, function () { msg('刪除失敗，請檢查網路', true); });
+}
+$('bSave').onclick = function () { send('savelist'); setTimeout(loadSaved, 3500); setTimeout(loadSaved, 7000); };
+$('bLoadR').onclick = function () { if (!savedList || !savedList.items.length) { msg('還沒有存過歌單', true); return; } send('loadlist', 'replay'); };
+$('bLoadQ').onclick = function () { if (!savedList || !savedList.items.length) { msg('還沒有存過歌單', true); return; } send('loadlist', 'queue'); };
+$('bListClear').onclick = function () { if (confirm('要清除全部已存歌單嗎？')) { send('clearlist'); setTimeout(loadSaved, 3500); } };
+loadSaved(); setInterval(loadSaved, 15000);
 
 poll(); setInterval(poll, 1500); setInterval(render, 1000);
 window.__pad = { send: send, poll: poll, state: function () { return st; } };
