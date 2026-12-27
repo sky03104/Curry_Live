@@ -84,7 +84,7 @@ function layout() {
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   // 碗：上面是寬寬的碗口，往下收成半橢圓的碗身，底下一個小圈足。碗深＝碗寬的一半
-  if (BOWL.promo) {                                          // 宣傳版：影片畫面（1080 見方）縮進視窗、靠底置中；狗碗固定在視窗左下角
+  if (BOWL.promo) {                                          // 宣傳版：影片畫面（1080 見方）縮小後靠右下角；狗碗固定在視窗左下角
     var sc0 = Math.min(W, H) / 1080;
     var fs0 = BOWL.promo.bowlW * sc0 / BOWL.openW;
     jar.w = BOWL.openW * fs0;
@@ -327,7 +327,7 @@ function promoInit() {
   PR.walk = load(C.walk);
   PR.eats = C.eats.map(load);
 }
-function promoGeo() { var S = Math.min(W, H), sc = S / 1080; return { S: S, sc: sc, ox: (W - S) / 2, oy: H - S }; }
+function promoGeo() { var S = Math.min(W, H) * (BOWL.promo.vs || 1), sc = S / 1080; return { S: S, sc: sc, ox: W - S, oy: H - S }; }   // 影片畫面縮小（vs）靠右下角：網址條跑到右下、左下角留給碗，大寶也有空間走
 function promoEdible() {            // 還有沒被吃掉、而且狗願意吃的禮物嗎（超過 &noeat= 的大禮不算）
   return items.some(function (it) { return !it.eat && !it.dying && !(CFG.noeat > 0 && it.dia > CFG.noeat); });
 }
