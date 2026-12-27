@@ -26,9 +26,9 @@ window.WJ_BOWLS = [
     anim: { sheet: 'dogstrip_bowl3.png', n: 8, fw: 288, fh: 390, k: 2.5, ax: 1205, ay: 965, fps: 8, loopFps: 5, states: { rest: 7, up: [7, 1, 2], loop: [2, 3, 5, 6], down: [6, 1, 7] },
       mouth: [[106, 184], [63, 170], [56, 218], [56, 288], [78, 161], [60, 121], [83, 104], [71, 172]] } },
   // 大寶宣傳版：平常循環播大寶宣傳影片（透明底、無聲，1080x1080 的畫面縮進視窗），狗碗固定在左下角；有人送禮物時影片隱藏、大寶（用遊戲裡的走路／啃骨頭／吃雞腿逐格圖）走過去把禮物一個個吃掉，吃完走回原位再繼續播影片。
-  // promo：video 影片檔、vs 影片畫面縮小成視窗的幾倍（靠右下角，讓網址條不被碗擋住）、bowlW 碗口寬（影片畫面 1080 的幾格）、x0／foot 影片裡大寶的水平中心與腳底位置（切換時對準，不會跳）、k 走路圖縮放（吃的圖各自有 k，因為原圖裡的狗大小不同，要縮放到跟影片裡的大寶一樣大）、eatX 吃禮物時大寶站的位置、speed 走路速度（每秒幾格）、walk／eats 各動畫圖
+  // promo：video 影片檔、vs 影片畫面縮小成視窗的幾倍（靠右下角，讓網址條不被碗擋住）、bowlW 碗口寬（影片畫面 1080 的幾格）、x0／foot 影片裡大寶的水平中心與腳底位置（切換時對準，不會跳）、k 走路圖縮放（吃的圖各自有 k，因為原圖裡的狗大小不同，要縮放到跟影片裡的大寶一樣大）、bowlShift 碗往右挪多少（視窗短邊的幾倍）、吃禮物時大寶站的位置由程式依碗的位置自動算、speed 走路速度（每秒幾格）、walk／eats 各動畫圖
   { id: 'dabao_promo', name: '大寶宣傳版', back: 'bowl3_bowl.png', front: 'bowl3_front.png', fit: true, giftScale: 1.8, U: 1206, Uh: 928, cx: 334, cy: 611, openW: 500, depth: 0.14, foot: 0.462, floorGap: 16, noseY: 208,
-    promo: { video: 'dabao_promo.webm', bowlW: 330, vs: 0.78, x0: 600, foot: 935, k: 450 / 441, eatX: 175, speed: 260,
+    promo: { video: 'dabao_promo.webm', bowlW: 310, bowlShift: 0.05, vs: 0.9, x0: 600, foot: 935, k: 450 / 441, speed: 260,
       walk: { src: '../assets/heroes/dabao_walk.png', n: 8, fw: 522, fh: 444, foot: 441, fps: 10, stand: 4, mouth: [0.04, 0.35] },
       eats: [
         { src: '../assets/heroes/dabao_eat.png', n: 8, fw: 384, fh: 387, foot: 383, k: 1.33, loop: [3, 4, 5, 6, 5, 4], fps: 6, mouth: [0.10, 0.45] },
