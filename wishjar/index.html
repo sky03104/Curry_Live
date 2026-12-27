@@ -59,12 +59,12 @@ var items = [];                // 掉進來的禮物 { body, img(url), size, bor
 var stats = { count: 0, diamonds: 0 };
 
 /* ---------- 碗的圖片（後半：碗口內側＋碗身；前半：碗身前面那層，半透明蓋在禮物上）；用 &bowl=代號 選碗，清單在 bowls.js ---------- */
-var BOWL = { back: new Image(), front: new Image(), ok: 0, U: 260, cx: 127, cy: 88, openW: 222, depth: 0.428, foot: 0.0405, Uh: 0, fit: false, floorGap: 0, noseY: 0, anim: null, head: null, headOk: false, pad: 0, sheet: null, sheetOk: false, giftScale: 1, padLeft: 0, widthFrac: 0.86, can: null, balls: null, frontAlpha: null };
+var BOWL = { back: new Image(), front: new Image(), ok: 0, U: 260, cx: 127, cy: 88, openW: 222, depth: 0.428, foot: 0.0405, Uh: 0, fit: false, floorGap: 0, noseY: 0, anim: null, head: null, headOk: false, pad: 0, sheet: null, sheetOk: false, giftScale: 1, padLeft: 0, widthFrac: 0.86, can: null, balls: null, frontAlpha: null, promo: null };
 (function () {
   var list = window.WJ_BOWLS || [], want = P.get('bowl'), b = null;
   list.forEach(function (x) { if (x.id === want) b = x; });
   b = b || list[0];
-  if (b) { ['U', 'Uh', 'fit', 'floorGap', 'noseY', 'anim', 'pad', 'giftScale', 'padLeft', 'widthFrac', 'can', 'balls', 'frontAlpha', 'cx', 'cy', 'openW', 'depth', 'foot'].forEach(function (k) { if (b[k] != null) BOWL[k] = b[k]; }); }
+  if (b) { ['U', 'Uh', 'fit', 'floorGap', 'noseY', 'anim', 'pad', 'giftScale', 'padLeft', 'widthFrac', 'can', 'balls', 'frontAlpha', 'promo', 'cx', 'cy', 'openW', 'depth', 'foot'].forEach(function (k) { if (b[k] != null) BOWL[k] = b[k]; }); }
   ['back', 'front'].forEach(function (k) {
     BOWL[k].onload = function () { BOWL.ok++; };
     BOWL[k].src = b ? b[k] : 'bowl_' + k + '.png';
@@ -84,7 +84,13 @@ function layout() {
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   // 碗：上面是寬寬的碗口，往下收成半橢圓的碗身，底下一個小圈足。碗深＝碗寬的一半
-  if (BOWL.fit) {                                           // 整張圖（碗＋狗）縮到剛好放進畫面，碗在圖裡的位置照圖算；圖底部就是地板，滿出來的禮物掉到碗旁邊的地板上
+  if (BOWL.promo) {                                          // 宣傳版：影片畫面（1080 見方）縮進視窗、靠底置中；狗碗固定在視窗左下角
+    var sc0 = Math.min(W, H) / 1080;
+    var fs0 = BOWL.promo.bowlW * sc0 / BOWL.openW;
+    jar.w = BOWL.openW * fs0;
+    jar.cx = jar.w / 2 + 4;
+    jar.bottom = H - 4 - BOWL.floorGap * fs0;
+  } else if (BOWL.fit) {                                    // 整張圖（碗＋狗）縮到剛好放進畫面，碗在圖裡的位置照圖算；圖底部就是地板，滿出來的禮物掉到碗旁邊的地板上
     var fs = Math.min(W * 0.94 / (BOWL.U + BOWL.padLeft), (H - 8 - titleBand().h) / BOWL.Uh);          // padLeft：碗左邊多留一塊地面（圖上的格）
     jar.w = BOWL.openW * fs;
     jar.cx = (W - (BOWL.U + BOWL.padLeft) * fs) / 2 + (BOWL.padLeft + BOWL.cx) * fs;
@@ -251,6 +257,7 @@ function drawHead(now) {
   ctx.restore();
 }
 function mouthPos(now) {                                          // 嘴巴現在在畫面上的位置（跟著頭動）
+  if (BOWL.promo) return PR.mouth;
   var A = BOWL.anim, o = bowlOrigin(), s = o.s;
   if (A.sheet) { var mm = A.mouth[DOG.idx] || A.mouth[0]; return { x: o.ox + (A.ax - A.fw * A.k + mm[0] * A.k) * s, y: o.oy + (A.ay - A.fh * A.k + mm[1] * A.k) * s }; }
   var po = headPose(now);
@@ -281,7 +288,8 @@ function drawDogSheet() {
   ctx.drawImage(BOWL.sheet, DOG.idx * A.fw, 0, A.fw, A.fh, o.ox + (A.ax - A.fw * A.k) * s, o.oy + (A.ay - A.fh * A.k) * s, A.fw * A.k * s, A.fh * A.k * s);
 }
 function eatTick(now, dt) {
-  var A = BOWL.anim; if (!A || !(A.sheet ? BOWL.sheetOk : BOWL.headOk)) return;
+  var A = BOWL.anim, isPromo = !!BOWL.promo;
+  if (isPromo) { if (!PR.ready && !(PR.walk && PR.walk.ok)) return; } else if (!A || !(A.sheet ? BOWL.sheetOk : BOWL.headOk)) return;
   var elig = 0, pick = null, flights = 0, i;
   items.forEach(function (it) {
     if (it.eat) { flights++; return; }
@@ -292,6 +300,7 @@ function eatTick(now, dt) {
     if (it.settledAt && now - it.settledAt >= 3000) { elig++; if (!pick || it.born < pick.born) pick = it; }
   });
   var gap = Math.max(280, Math.min(900, 900 / (1 + elig / 12)));                                    // 排隊的越多，吃得越快
+  if (isPromo && PR.phase !== 'eat') pick = null;                                                   // 宣傳版：大寶走到碗邊才開始吃
   if (pick && now >= EAT.next) { pick.eat = { t0: now, x0: pick.body.position.x, y0: pick.body.position.y, dur: 520 }; Body.setStatic(pick.body, true); EAT.next = now + gap; flights++; }
   for (i = items.length - 1; i >= 0; i--) {
     var it2 = items[i]; if (!it2.eat) continue;
@@ -301,11 +310,80 @@ function eatTick(now, dt) {
     if (p >= 1) { World.remove(world, it2.body); items.splice(i, 1); HEAD.lastBite = now; HEAD.eaten++; flights--; }
   }
   HEAD.flights = flights;
+  if (isPromo) { promoTick(now, dt, flights); return; }
   var active = flights > 0 || now - HEAD.lastBite < 900;
   if (A.sheet) dogTick(now, active); else HEAD.D += ((active ? 1 : 0) - HEAD.D) * Math.min(1, dt / 1000 * 7);
 }
+/* ---------- 宣傳版：平常播影片，有禮物時大寶走過去吃，吃完走回去再播影片 ---------- */
+var PR = { phase: 'video', x: 0, dir: -1, t0: 0, eat: 0, mouth: { x: 0, y: 0 }, ready: false, vid: null, walk: null, eats: [], idx: 0, loopT0: 0 };
+function promoInit() {
+  var C = BOWL.promo; if (!C) return;
+  PR.x = C.x0;
+  var v = document.createElement('video');
+  v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+  v.src = C.video; PR.vid = v;
+  v.play && v.play().catch(function () {});
+  function load(cfg) { var i = new Image(), o = Object.assign({}, cfg, { img: i, ok: false }); i.onload = function () { o.ok = true; }; i.src = cfg.src; return o; }
+  PR.walk = load(C.walk);
+  PR.eats = C.eats.map(load);
+}
+function promoGeo() { var S = Math.min(W, H), sc = S / 1080; return { S: S, sc: sc, ox: (W - S) / 2, oy: H - S }; }
+function promoEdible() {            // 還有沒被吃掉、而且狗願意吃的禮物嗎（超過 &noeat= 的大禮不算）
+  return items.some(function (it) { return !it.eat && !it.dying && !(CFG.noeat > 0 && it.dia > CFG.noeat); });
+}
+function promoTick(now, dt, flights) {
+  var C = BOWL.promo, st = PR.walk;
+  if (!C || !st || !st.ok) return;
+  PR.ready = true;
+  var edible = promoEdible(), active = flights > 0 || now - HEAD.lastBite < 900;
+  if (PR.phase === 'video') {
+    if (edible) { PR.phase = 'out'; PR.x = C.x0; PR.dir = -1; try { PR.vid.pause(); } catch (e) {} }
+    else if (PR.vid && PR.vid.paused && PR.vid.readyState >= 2) PR.vid.play().catch(function () {});
+  }
+  if (PR.phase === 'back' && edible) { PR.phase = 'out'; PR.dir = -1; }
+  if (PR.phase === 'out') {
+    PR.x -= C.speed * dt / 1000;
+    if (PR.x <= C.eatX) { PR.x = C.eatX; PR.phase = 'eat'; PR.set = Math.floor(Math.random() * PR.eats.length); PR.loopT0 = now; }
+  } else if (PR.phase === 'eat') {
+    if (!edible && flights === 0 && now - HEAD.lastBite > 1300) { PR.phase = 'back'; PR.dir = 1; }
+  } else if (PR.phase === 'back') {
+    PR.x += C.speed * dt / 1000;
+    if (PR.x >= C.x0) { PR.x = C.x0; PR.phase = 'video'; try { PR.vid.currentTime = 0; PR.vid.play().catch(function () {}); } catch (e) {} }
+  }
+  // 現在畫哪一格、嘴巴在哪
+  var g = promoGeo(), k, f, sh, mo;
+  if (PR.phase === 'eat' && PR.eats[PR.set] && PR.eats[PR.set].ok) {
+    sh = PR.eats[PR.set]; k = sh.k || C.k;
+    if (active) { f = sh.loop[Math.floor((now - PR.loopT0) / 1000 * sh.fps) % sh.loop.length]; } else { f = -1; }   // -1＝站著等禮物停下來（用走路圖的站姿）
+    mo = sh.mouth;
+    if (f >= 0) { PR.cur = { sh: sh, f: f }; PR.mouth = { x: g.ox + (PR.x - sh.fw * k / 2 + mo[0] * sh.fw * k) * g.sc, y: g.oy + (C.foot - sh.foot * k + mo[1] * sh.fh * k) * g.sc }; }
+    else { k = C.k; PR.cur = { sh: st, f: st.stand }; PR.mouth = { x: g.ox + (PR.x - st.fw * k / 2 + st.mouth[0] * st.fw * k) * g.sc, y: g.oy + (C.foot - st.foot * k + st.mouth[1] * st.fh * k) * g.sc }; }
+  } else if (PR.phase === 'out' || PR.phase === 'back') {
+    PR.cur = { sh: st, f: Math.floor(now / 1000 * st.fps) % st.n };
+    PR.mouth = { x: g.ox + PR.x * g.sc, y: g.oy + (C.foot - 300) * g.sc };
+  }
+}
+function drawPromo() {
+  var C = BOWL.promo, g = promoGeo();
+  if (!C) return;
+  if (PR.phase === 'video') {
+    if (PR.vid && PR.vid.readyState >= 2) ctx.drawImage(PR.vid, g.ox, g.oy, g.S, g.S);
+    return;
+  }
+  if (!PR.cur) return;
+  var sh = PR.cur.sh, k = sh.k || C.k, dw = sh.fw * k * g.sc, dh = sh.fh * k * g.sc;
+  var cx = g.ox + PR.x * g.sc, top = g.oy + (C.foot - sh.foot * k) * g.sc;
+  ctx.save();
+  ctx.fillStyle = 'rgba(40,30,50,.28)'; ctx.beginPath(); ctx.ellipse(cx, g.oy + (C.foot + 8) * g.sc, 170 * g.sc, 20 * g.sc, 0, 0, 7); ctx.fill();   // 腳下的影子（影片裡有一個，跟著補上）
+  var breathe = PR.cur.f === -1 ? 0 : 0;
+  ctx.translate(cx, top); if (PR.dir > 0 && PR.phase === 'back') ctx.scale(-1, 1);
+  ctx.drawImage(sh.img, PR.cur.f * sh.fw, 0, sh.fw, sh.fh, -dw / 2, breathe, dw, dh);
+  ctx.restore();
+}
+promoInit();
 function drawJarBack() {
   var A = BOWL.anim, now0 = performance.now();
+  if (BOWL.promo) drawPromo();                                             // 宣傳版：影片或走路／吃東西的大寶，畫在碗的後面
   if (A && A.sheet && BOWL.sheetOk) drawDogSheet();                       // 逐格動畫版：狗畫在碗的後面
   if (BOWL.ok >= 2) { bowlDraw(BOWL.back, 1); if (A && !A.sheet && BOWL.headOk) drawHead(now0); return; }             // 禮物後面：碗口裡面看到的內側（動畫版再畫會動的狗頭）
   var cx = jar.cx, T = jar.bottom - jar.h, rx = jar.w / 2, ry = jar.depth * 0.16;
@@ -514,6 +592,7 @@ window.__jar = {
   nose: function () { return jar.noseY; },
   head: function () { return HEAD; },
   dog: function () { return DOG; },
+  promo: function () { return PR; },
   state: function () {
     var out = 0; items.forEach(function (it) { if (!inJar(it.body)) out++; });
     return { total: items.length, outside: out, inside: items.length - out, stats: stats, jar: jar, W: W, H: H };
